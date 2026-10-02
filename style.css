@@ -82,3 +82,12 @@ html, body {
   white-space: pre;
   pointer-events: none;
 }
+
+/* The NCS sphere: a square centered over the background; its pixels carry their own alpha */
+#viz {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}

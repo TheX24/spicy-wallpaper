@@ -61,8 +61,75 @@
 				"precision": 2,
 				"fraction": true
 			},
-			"debug": {
+			"visualizer": {
 				"order": 5,
+				"text": "Visualizer (NCS sphere)",
+				"type": "bool",
+				"value": true
+			},
+			"vissize": {
+				"order": 6,
+				"text": "Visualizer size",
+				"type": "slider",
+				"value": 0.6,
+				"min": 0.2,
+				"max": 1.5,
+				"step": 0.05,
+				"precision": 2,
+				"fraction": true,
+				"condition": "visualizer.value == true"
+			},
+			"visx": {
+				"order": 7,
+				"text": "Visualizer horizontal position",
+				"type": "slider",
+				"value": 50,
+				"min": 0,
+				"max": 100,
+				"step": 1,
+				"condition": "visualizer.value == true"
+			},
+			"visy": {
+				"order": 8,
+				"text": "Visualizer vertical position",
+				"type": "slider",
+				"value": 50,
+				"min": 0,
+				"max": 100,
+				"step": 1,
+				"condition": "visualizer.value == true"
+			},
+			"viscolor": {
+				"order": 9,
+				"text": "Visualizer color",
+				"type": "combo",
+				"value": "cover",
+				"options": [
+					{
+						"label": "From cover",
+						"value": "cover"
+					},
+					{
+						"label": "White",
+						"value": "white"
+					}
+				],
+				"condition": "visualizer.value == true"
+			},
+			"visgain": {
+				"order": 10,
+				"text": "Visualizer live-audio gain (no Spotify match)",
+				"type": "slider",
+				"value": 1,
+				"min": 0.25,
+				"max": 3,
+				"step": 0.05,
+				"precision": 2,
+				"fraction": true,
+				"condition": "visualizer.value == true"
+			},
+			"debug": {
+				"order": 11,
 				"text": "Show debug info",
 				"type": "bool",
 				"value": false

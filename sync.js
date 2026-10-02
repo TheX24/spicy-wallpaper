@@ -76,7 +76,10 @@
   const RATE = 30;             // WE's audio callback rate; also the analysis curve's sample rate
   const WINDOW_S = 10;         // how much recent audio to compare
   const LAG_HISTORY = 5;       // accepted lags the offset is the median of
-  const MAX_LAG_S = 1.3;       // clock error is < 1 s after the first couple of reports
+  const MAX_LAG_S = 0.9;       // clock error is < 1 s once WE's reports have squeezed it
+  // Repetitive music correlates nearly as well a beat or two over. Lags far from the clock
+  // pay this much r per second, so an alias only wins when it's clearly better.
+  const LAG_PENALTY = 0.2;
   const MIN_R = 0.3;           // correlation needed to trust a lag
   const MIN_LEAD = 0.12;       // ...and by how much it has to beat the typical lag
 
@@ -142,13 +145,14 @@
 
       const steps = Math.round(MAX_LAG_S * RATE);
       const scores = [];
-      let best = -1, bestLag = 0;
+      let best = -1, bestScore = -Infinity, bestLag = 0;
       for (let k = -steps; k <= steps; k++) {
         const lag = k / RATE;
         const ref = s.map((x) => c[Math.round((x.pos + lag) * RATE)] ?? 0);
         const r = pearson(live, liveMean, liveDev, ref);
         scores.push(r);
-        if (r > best) { best = r; bestLag = lag; }
+        const score = r - LAG_PENALTY * Math.abs(lag);
+        if (score > bestScore) { bestScore = score; best = r; bestLag = lag; }
       }
       const typical = median(scores);
       this.r = best;

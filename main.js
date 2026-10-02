@@ -55,6 +55,12 @@ const settings = {
   debug: false,
   fallbackColor: DEFAULT_FALLBACK_RGB,
   fps: 0,              // 0 = uncapped (WE passes its own limit)
+  visualizer: true,
+  visSize: 0.6,        // fraction of the screen's short side
+  visX: 50,            // sphere center, % of screen width
+  visY: 50,            // ...and height
+  visColor: "cover",   // "cover" | "white"
+  visLiveGain: 1,
 };
 
 const state = {
@@ -165,6 +171,7 @@ function onMediaProperties(e) {
   const track = e?.title ? { title: e.title, artist: e.artist ?? "", album: e.albumTitle ?? "" } : null;
   if (sameTrack(track, media.track)) return;
   media.track = track;
+  viz.setTrack(track);
   media.analysis = media.match = null;
   media.reason = track ? "matching" : "idle";
   aligner.setAnalysis(null);
@@ -179,6 +186,7 @@ function onMediaProperties(e) {
     media.match = r.match;
     media.reason = r.reason;
     aligner.setAnalysis(r.analysis);
+    viz.setAnalysis(r.analysis);
   }, 800);
 }
 
@@ -235,6 +243,7 @@ const audio = {
   beatConfidence: 0,
   onsetGaps: [],
   lastSound: 0,
+  energy: 0,           // latest frame, for the visualizer's live mode
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -244,6 +253,7 @@ function onAudio(arr) {
   let total = 0;
   for (let i = 0; i < 128; i++) total += Math.min(arr[i], 1);
   const energy = total / 128;
+  audio.energy = energy;
   let bass = 0;
   for (let i = 0; i < 6; i++) bass += Math.min(arr[i], 1) + Math.min(arr[64 + i], 1);
   bass /= 12;
@@ -288,6 +298,93 @@ function slSpeed() {
 }
 
 // ---------------------------------------------------------------------------
+// Visualizer overlay (visualizer.js, Konsl's NCS sphere)
+// ---------------------------------------------------------------------------
+
+const viz = {
+  canvas: document.getElementById("viz"),
+  renderer: null,
+  error: null,
+  coverColor: null,   // [r, g, b] 0..1 from the media thumbnail
+  amp: 0,             // last rendered amplitude, for debug
+  lastT: 0,
+
+  init() {
+    try {
+      this.renderer = new SLVisualizer.NCSVisualizer(this.canvas);
+    } catch (err) {
+      this.error = err.message;
+      console.error("[spicy-wallpaper] visualizer unavailable", err);
+    }
+    this.layout();
+  },
+
+  layout() {
+    const on = settings.visualizer && !!this.renderer;
+    this.canvas.hidden = !on;
+    if (!on) return;
+    const css = Math.min(innerWidth, innerHeight) * settings.visSize;
+    this.canvas.style.width = this.canvas.style.height = `${css}px`;
+    this.canvas.style.left = `${settings.visX}%`;
+    this.canvas.style.top = `${settings.visY}%`;
+    this.renderer.resize(Math.min(1600, css * (devicePixelRatio || 1)));
+  },
+
+  setTrack(track) {
+    // Konsl seeds from analysis meta.timestamp; a hash of the song works the same way:
+    // every song gets its own sphere, and the same song always gets the same one.
+    let h = 2166136261;
+    for (const ch of track ? `${track.title}|${track.artist}` : "") h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+    this.seed = h;
+    this.renderer?.setAnalysis(null, h);
+  },
+
+  setAnalysis(analysis) {
+    this.renderer?.setAnalysis(analysis, this.seed ?? 0);
+  },
+
+  color() {
+    if (settings.visColor === "white" || !this.coverColor) return settings.visColor === "white" ? [1, 1, 1] : [0.33, 0.33, 0.33];
+    return this.coverColor;
+  },
+
+  frame(t) {
+    if (!settings.visualizer || !this.renderer) return;
+    const dt = this.lastT ? Math.min(0.1, (t - this.lastT) / 1000) : 0;
+    this.lastT = t;
+    const progress = media.analysis && media.clock.known ? aligner.position() : null;
+    const live = liveLoudness();
+    this.renderer.setColor(this.color());
+    this.renderer.render(progress, dt, state.paused ? 0 : live);
+    this.amp = this.renderer.lastAmplitude;
+  },
+};
+
+// The live spectrum's RMS sits around 0.30-0.42 on music where the analysis curve the sphere is
+// tuned for spans 0.4-0.9 (measured side by side in WE), so stretch it onto the same range.
+const liveLoudness = () =>
+  Math.min(1, Math.max(0, (Math.sqrt(audio.energy) - 0.12) * 2.8 * settings.visLiveGain));
+
+// WE's thumbnail colors may come as "#rrggbb", "rgb(r, g, b)" or "r g b" floats
+function parseColor(v) {
+  if (!v) return null;
+  if (typeof v === "string" && v.startsWith("#") && v.length >= 7) {
+    return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16) / 255);
+  }
+  const n = String(v).match(/[\d.]+/g)?.map(Number);
+  if (!n || n.length < 3) return null;
+  return n.slice(0, 3).some((x) => x > 1) ? n.slice(0, 3).map((x) => x / 255) : n.slice(0, 3);
+}
+
+// Glowing dots on SL's dimmed background need some light in them: keep the hue, lift the floor.
+function vizColor(rgb) {
+  const max = Math.max(...rgb);
+  if (max <= 0) return [0.85, 0.85, 0.85];
+  const lift = Math.max(1, 0.85 / max);
+  return rgb.map((c) => Math.min(1, c * lift));
+}
+
+// ---------------------------------------------------------------------------
 // Render loop (ours, so WE's FPS limit is respected)
 // ---------------------------------------------------------------------------
 
@@ -314,6 +411,7 @@ function frame(t) {
       p.speedEl.textContent = `${k._animationSpeed.toFixed(2)}x`;
     }
   }
+  viz.frame(t);
   if (updateLabels && settings.debug) renderDebug();
 }
 
@@ -333,6 +431,10 @@ function renderDebug() {
   } else {
     lines.push("speed source: live audio approximation");
   }
+  lines.push(viz.renderer
+    ? `visualizer: ${settings.visualizer ? (media.analysis ? "analysis" : "live audio") : "off"}  amp ${viz.amp.toFixed(2)}  ` +
+      `live ${liveLoudness().toFixed(2)}  color ${viz.color().map((c) => c.toFixed(2)).join(" ")}`
+    : `visualizer: unavailable (${viz.error})`);
   debugEl.textContent = lines.join("\n");
 }
 
@@ -347,6 +449,13 @@ window.wallpaperPropertyListener = {
     if (p.audioreactive) settings.audioReactive = p.audioreactive.value;
     if (p.sensitivity) settings.sensitivity = p.sensitivity.value;
     if (p.renderscale) { settings.renderScale = p.renderscale.value; state.panes.forEach(sizePane); }
+    if (p.visualizer) settings.visualizer = p.visualizer.value;
+    if (p.vissize) settings.visSize = p.vissize.value;
+    if (p.viscolor) settings.visColor = p.viscolor.value;
+    if (p.visgain) settings.visLiveGain = p.visgain.value;
+    if (p.visx) settings.visX = p.visx.value;
+    if (p.visy) settings.visY = p.visy.value;
+    if (p.visualizer || p.vissize || p.visx || p.visy) viz.layout();
     if (p.debug) { settings.debug = p.debug.value; debugEl.hidden = !settings.debug; rebuild = true; }
     if (p.fallbackcolor) {
       // WE colors arrive as "r g b" floats in 0..1
@@ -364,7 +473,8 @@ window.wallpaperPropertyListener = {
 };
 
 rebuildPanes();
-window.addEventListener("resize", () => state.panes.forEach(sizePane));
+viz.init();
+window.addEventListener("resize", () => { state.panes.forEach(sizePane); viz.layout(); });
 requestAnimationFrame(frame);
 
 if (inWallpaperEngine()) {
@@ -373,6 +483,8 @@ if (inWallpaperEngine()) {
   window.wallpaperRegisterMediaThumbnailListener((e) => {
     if (!e.thumbnail || e.thumbnail === state.source?.value) return;
     setSource({ kind: "base64", value: e.thumbnail });
+    const c = parseColor(e.primaryColor);
+    viz.coverColor = c && vizColor(c);
   });
 
   window.wallpaperRegisterMediaPlaybackListener((e) => {

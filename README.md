@@ -22,6 +22,12 @@ This only works because Wallpaper Engine runs `file://` wallpapers with CORS rel
 
 Turn on **Show debug info** in the wallpaper's properties to see the match, the clock, the aligner's offset and correlation, and which speed source is active.
 
+## Visualizer
+
+`visualizer.js` is the NCS particle sphere from [Konsl's spicetify-visualizer](https://github.com/Konsl/spicetify-visualizer), ported from React to plain WebGL2 with its shaders unchanged: a 322×322 grid pushed through 3D Perlin noise and wrapped onto a feathered sphere, drawn as ~104k instanced dots, Gaussian-blurred for the glow, tinted with the cover's primary color. Its size and noise speed follow the analysis loudness curve at the aligner's position; without a Spotify match they follow the live spectrum instead (its RMS remapped onto the analysis' range). Size, position, color and live gain are wallpaper properties.
+
+**That repo has no license, so this port is for private use only.** Before this repo goes public, either get Konsl's permission or replace `visualizer.js`.
+
 ## Install
 
 Wallpaper Engine → **Create Wallpaper** → pick `index.html`. Media integration must be enabled in Wallpaper Engine's settings; without it you get a fallback gradient.
