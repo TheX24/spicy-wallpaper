@@ -16,7 +16,7 @@ Wallpaper Engine → **Create Wallpaper** → pick `index.html`. Media integrati
 
 ## Preview without Wallpaper Engine
 
-Serve the folder (`python -m http.server 8765`) and open it. Drop an image or click the hint to pick one; `1` SL, `2` vanilla, `3` compare, `Space` toggles pause. There's no audio outside Wallpaper Engine, so SL speed sits at 1x.
+Serve the folder (`python -m http.server 8766`) and open it. Drop an image or click the hint to pick one; `1` SL, `2` vanilla, `3` compare, `Space` toggles pause. There's no audio outside Wallpaper Engine, so SL speed sits at 1x.
 
 ## Third-party
 

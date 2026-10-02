@@ -22,7 +22,30 @@ const SL_OPTIONS = {
 const SL_TRANSITION_MS = 1000;
 const SL_PAUSED_SPEED = 0.1;
 
-const FALLBACK_GRADIENT = ["#2b1055", "#7597de", "#d76d77", "#ffaf7b"];
+// Shown when nothing is playing. Browsers won't expose the Windows accent (Chromium
+// hard-codes AccentColor to #0075FF for privacy), so it's a WE color property instead,
+// defaulting to TX24's accent (#451F2D).
+const DEFAULT_FALLBACK_RGB = [0x45 / 255, 0x1f / 255, 0x2d / 255];
+
+// One color makes a flat blob, so fan it out into nearby hues and lightnesses.
+// Lightness floors matter: SL's brightness(0.65) turns a dark accent into black.
+function fallbackGradient([r, g, b]) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  let h = 0, s = 0;
+  if (d > 0) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+  }
+  const hsl = (dh, sm, lf) =>
+    `hsl(${(h + dh + 360) % 360}, ${Math.round(Math.min(1, s * sm) * 100)}%, ${Math.round(lf * 100)}%)`;
+  return [
+    hsl(0, 1, Math.max(l, 0.2)),
+    hsl(25, 1, Math.min(0.75, Math.max(l * 1.8, 0.45))),
+    hsl(-20, 1.1, Math.min(0.65, Math.max(l * 1.4, 0.32))),
+    hsl(10, 0.7, Math.max(l * 0.7, 0.14)),
+  ];
+}
 
 const settings = {
   style: "sl",          // "sl" | "vanilla" | "compare"
@@ -30,7 +53,8 @@ const settings = {
   sensitivity: 1,
   renderScale: 0.5,     // it's a blur, nobody can tell 0.5x from native
   showSpeed: false,
-  fps: 0,               // 0 = uncapped (WE passes its own limit)
+  fallbackColor: DEFAULT_FALLBACK_RGB,
+  fps: 0,              // 0 = uncapped (WE passes its own limit)
 };
 
 const state = {
@@ -99,7 +123,7 @@ function rebuildPanes() {
 async function loadInto(pane) {
   const k = pane.kawarp;
   try {
-    if (!state.source) k.loadGradient(FALLBACK_GRADIENT);
+    if (!state.source) k.loadGradient(fallbackGradient(settings.fallbackColor));
     else if (state.source.kind === "blob") await k.loadBlob(state.source.value);
     else await k.loadBase64(state.source.value);
   } catch (err) {
@@ -226,6 +250,14 @@ window.wallpaperPropertyListener = {
     if (p.sensitivity) settings.sensitivity = p.sensitivity.value;
     if (p.renderscale) { settings.renderScale = p.renderscale.value; state.panes.forEach(sizePane); }
     if (p.showspeed) { settings.showSpeed = p.showspeed.value; rebuild = true; }
+    if (p.fallbackcolor) {
+      // WE colors arrive as "r g b" floats in 0..1
+      const rgb = p.fallbackcolor.value.split(" ").map(Number);
+      if (rgb.length === 3 && rgb.every(Number.isFinite)) {
+        settings.fallbackColor = rgb;
+        if (!state.source && !rebuild) state.panes.forEach(loadInto);
+      }
+    }
     if (rebuild) rebuildPanes();
   },
   applyGeneralProperties(p) {

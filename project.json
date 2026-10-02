@@ -35,8 +35,14 @@
 				"fraction" : true,
 				"condition" : "audioreactive.value == true"
 			},
-			"renderscale" : {
+			"fallbackcolor" : {
 				"order" : 3,
+				"text" : "Idle color (nothing playing)",
+				"type" : "color",
+				"value" : "0.27059 0.12157 0.17647"
+			},
+			"renderscale" : {
+				"order" : 4,
 				"text" : "Render scale",
 				"type" : "slider",
 				"value" : 0.5,
@@ -47,7 +53,7 @@
 				"fraction" : true
 			},
 			"showspeed" : {
-				"order" : 4,
+				"order" : 5,
 				"text" : "Show animation speed",
 				"type" : "bool",
 				"value" : false
