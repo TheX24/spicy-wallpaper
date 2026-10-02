@@ -68,3 +68,17 @@ html, body {
   white-space: nowrap;
   cursor: pointer;
 }
+
+#debug {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.85);
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre;
+  pointer-events: none;
+}

@@ -1,4 +1,4 @@
-# SL Wallpaper
+# Spicy Wallpaper
 
 A Wallpaper Engine web wallpaper that renders Spicy Lyrics' Kawarp background from whatever is playing, using Wallpaper Engine's media integration (Windows media controls) for the cover and its audio listener for speed.
 
@@ -8,7 +8,19 @@ A Wallpaper Engine web wallpaper that renders Spicy Lyrics' Kawarp background fr
 - **Vanilla Kawarp**: stock `new Kawarp(canvas)`.
 - **Compare**: both side by side.
 
-SL drives animation speed from Spotify audio analysis, which Wallpaper Engine doesn't have. The SL style approximates it from the live spectrum: slow overall level for section loudness, bass onsets for beats, median onset gap for tempo, with SL's `1.5 * exp(-5 * progress)` beat pulse and `[0.1, 3]` clamp.
+## Speed: SL's controller, for any player
+
+SL drives animation speed from Spotify's audio analysis (`BackgroundAnimationController.ts`, ported line for line in `main.js`). The wallpaper gets that analysis no matter which app is playing:
+
+1. **What's playing** comes from Wallpaper Engine's media integration (Windows media controls): title, artist, album, a timeline.
+2. **Spotify is only the catalog** (`spotify.js`, ported from Spicy Player Next): an anonymous web-player token from the embed page, a `searchDesktop` search, Spicy Player's matcher (title/artist/duration scoring, version-conflict and winner-margin checks), then `audio-attributes/v1/audio-analysis`. Video titles like `Artist - Song (Official Audio) ft. X` get a cleaned query. Results (including misses) are cached a month in localStorage, packed to ~70 KB a song.
+3. **Position** (`sync.js`): WE's timeline is whole seconds every ~5 s, so `MediaClock` free-runs and squeezes itself into each `[pos, pos+1)` report, and `Aligner` slides the analysis' segment-loudness curve against the live spectrum (±1.3 s, Pearson on onset flux) and keeps the median of recent agreeing lags. Clock corrections shift the aligner instead of resetting it; only a seek (>3 s) or a new song starts over.
+
+No match, no analysis, or Spotify changed something: the live-audio approximation takes over (slow overall level for section loudness, bass onsets for beats, median onset gap for tempo).
+
+This only works because Wallpaper Engine runs `file://` wallpapers with CORS relaxed; a normal browser tab can't read the embed page. It's Spotify's undocumented web contract and a token scrape: fine for personal use, think twice before publishing. `SEARCH_SHA256` in `spotify.js` is a persisted-query hash Spotify rotates; when search starts failing with "rotated", that's the line to update.
+
+Turn on **Show debug info** in the wallpaper's properties to see the match, the clock, the aligner's offset and correlation, and which speed source is active.
 
 ## Install
 
@@ -16,7 +28,7 @@ Wallpaper Engine → **Create Wallpaper** → pick `index.html`. Media integrati
 
 ## Preview without Wallpaper Engine
 
-Serve the folder (`python -m http.server 8766`) and open it. Drop an image or click the hint to pick one; `1` SL, `2` vanilla, `3` compare, `Space` toggles pause. There's no audio outside Wallpaper Engine, so SL speed sits at 1x.
+Serve the folder (`python -m http.server 8766`) and open it. Drop an image or click the hint to pick one; `1` SL, `2` vanilla, `3` compare, `Space` toggles pause. There's no audio or media info outside Wallpaper Engine (and the browser blocks the Spotify token), so SL speed sits at 1x.
 
 ## Third-party
 

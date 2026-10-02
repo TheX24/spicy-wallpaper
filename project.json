@@ -1,63 +1,73 @@
 {
-	"title" : "SL Wallpaper",
-	"description" : "Spicy Lyrics' Kawarp background (and vanilla Kawarp for comparison), driven by whatever's playing via Wallpaper Engine media integration.",
-	"type" : "web",
-	"file" : "index.html",
-	"supportsaudioprocessing" : true,
-	"general" : {
-		"properties" : {
-			"style" : {
-				"order" : 0,
-				"text" : "Style",
-				"type" : "combo",
-				"value" : "sl",
-				"options" : [
-					{ "label" : "Spicy Lyrics", "value" : "sl" },
-					{ "label" : "Vanilla Kawarp", "value" : "vanilla" },
-					{ "label" : "Compare (side by side)", "value" : "compare" }
+	"title": "Spicy Wallpaper",
+	"description": "Spicy Lyrics' Kawarp background (and vanilla Kawarp for comparison), driven by whatever's playing via Wallpaper Engine media integration.",
+	"type": "web",
+	"file": "index.html",
+	"supportsaudioprocessing": true,
+	"general": {
+		"properties": {
+			"style": {
+				"order": 0,
+				"text": "Style",
+				"type": "combo",
+				"value": "sl",
+				"options": [
+					{
+						"label": "Spicy Lyrics",
+						"value": "sl"
+					},
+					{
+						"label": "Vanilla Kawarp",
+						"value": "vanilla"
+					},
+					{
+						"label": "Compare (side by side)",
+						"value": "compare"
+					}
 				]
 			},
-			"audioreactive" : {
-				"order" : 1,
-				"text" : "Audio-reactive speed (SL)",
-				"type" : "bool",
-				"value" : true
+			"audioreactive": {
+				"order": 1,
+				"text": "Audio-reactive speed (SL)",
+				"type": "bool",
+				"value": true
 			},
-			"sensitivity" : {
-				"order" : 2,
-				"text" : "Loudness sensitivity (SL)",
-				"type" : "slider",
-				"value" : 1,
-				"min" : 0.25,
-				"max" : 3,
-				"step" : 0.05,
-				"precision" : 2,
-				"fraction" : true,
-				"condition" : "audioreactive.value == true"
+			"sensitivity": {
+				"order": 2,
+				"text": "Loudness sensitivity (SL)",
+				"type": "slider",
+				"value": 1,
+				"min": 0.25,
+				"max": 3,
+				"step": 0.05,
+				"precision": 2,
+				"fraction": true,
+				"condition": "audioreactive.value == true"
 			},
-			"fallbackcolor" : {
-				"order" : 3,
-				"text" : "Idle color (nothing playing)",
-				"type" : "color",
-				"value" : "0.27059 0.12157 0.17647"
+			"fallbackcolor": {
+				"order": 3,
+				"text": "Idle color (nothing playing)",
+				"type": "color",
+				"value": "0.27059 0.12157 0.17647"
 			},
-			"renderscale" : {
-				"order" : 4,
-				"text" : "Render scale",
-				"type" : "slider",
-				"value" : 0.5,
-				"min" : 0.25,
-				"max" : 1,
-				"step" : 0.05,
-				"precision" : 2,
-				"fraction" : true
+			"renderscale": {
+				"order": 4,
+				"text": "Render scale",
+				"type": "slider",
+				"value": 0.5,
+				"min": 0.25,
+				"max": 1,
+				"step": 0.05,
+				"precision": 2,
+				"fraction": true
 			},
-			"showspeed" : {
-				"order" : 5,
-				"text" : "Show animation speed",
-				"type" : "bool",
-				"value" : false
+			"debug": {
+				"order": 5,
+				"text": "Show debug info",
+				"type": "bool",
+				"value": false
 			}
-		}
+		},
+		"supportsaudioprocessing": true
 	}
 }

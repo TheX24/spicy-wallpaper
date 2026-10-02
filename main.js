@@ -52,7 +52,7 @@ const settings = {
   audioReactive: true,
   sensitivity: 1,
   renderScale: 0.5,     // it's a blur, nobody can tell 0.5x from native
-  showSpeed: false,
+  debug: false,
   fallbackColor: DEFAULT_FALLBACK_RGB,
   fps: 0,              // 0 = uncapped (WE passes its own limit)
 };
@@ -77,7 +77,7 @@ function createPane(flavour, showLabel) {
   el.appendChild(canvas);
 
   let label = null;
-  if (showLabel || settings.showSpeed) {
+  if (showLabel || settings.debug) {
     label = document.createElement("div");
     label.className = "label";
     label.innerHTML = `<span class="name"></span><span class="speed"></span>`;
@@ -127,7 +127,7 @@ async function loadInto(pane) {
     else if (state.source.kind === "blob") await k.loadBlob(state.source.value);
     else await k.loadBase64(state.source.value);
   } catch (err) {
-    console.error("[sl-wallpaper] cover failed to load", err);
+    console.error("[spicy-wallpaper] cover failed to load", err);
     return;
   }
   if (pane.flavour === "sl" && k.transitionDuration !== SL_TRANSITION_MS) {
@@ -141,15 +141,90 @@ function setSource(source) {
 }
 
 // ---------------------------------------------------------------------------
-// SL speed, approximated from live audio
+// What's playing, in any player: WE's media integration (Windows media controls) gives
+// title/artist/album and a coarse timeline. Spotify is only the lookup catalog for the
+// audio analysis (spotify.js); sync.js turns the coarse timeline into a beat-accurate
+// position. No match -> the live-audio approximation below.
+// ---------------------------------------------------------------------------
+
+const media = {
+  clock: new SLSync.MediaClock(),
+  track: null,       // { title, artist, album }
+  analysis: null,
+  match: null,
+  reason: "idle",
+  lookupTimer: 0,
+};
+const aligner = new SLSync.Aligner(media.clock);
+media.clock.onJump = () => aligner.clear();
+media.clock.onCorrect = (delta) => aligner.shift(delta);
+
+const sameTrack = (a, b) => a && b && a.title === b.title && a.artist === b.artist && a.album === b.album;
+
+function onMediaProperties(e) {
+  const track = e?.title ? { title: e.title, artist: e.artist ?? "", album: e.albumTitle ?? "" } : null;
+  if (sameTrack(track, media.track)) return;
+  media.track = track;
+  media.analysis = media.match = null;
+  media.reason = track ? "matching" : "idle";
+  aligner.setAnalysis(null);
+  clearTimeout(media.lookupTimer);
+  if (!track || !window.SLSpotify) return;
+  // The new song's timeline tends to land around the same time as its properties;
+  // give its duration a moment, since the matcher uses it to tell versions apart.
+  media.lookupTimer = setTimeout(async () => {
+    const r = await SLSpotify.lookup({ ...track, durationMs: media.clock.duration * 1000 });
+    if (media.track !== track) return; // song changed while we were asking
+    media.analysis = r.analysis;
+    media.match = r.match;
+    media.reason = r.reason;
+    aligner.setAnalysis(r.analysis);
+  }, 800);
+}
+
+// ---------------------------------------------------------------------------
+// SL speed with analysis: BackgroundAnimationController.ts, line for line.
+// ---------------------------------------------------------------------------
+
+const BASE_TEMPO = 120.0;
+const BEAT_PULSE_MAX = 1.5;
+const BEAT_PULSE_DECAY = 5.0;
+const MIN_BEAT_CONFIDENCE = 0.4;
+
+// SL uses Array.find; these lists are sorted and back to back, so a binary search finds the same one.
+function activeElement(list, t) {
+  let lo = 0, hi = list.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1, el = list[mid];
+    if (t < el.start) hi = mid - 1;
+    else if (t >= el.start + el.duration) lo = mid + 1;
+    else return el;
+  }
+  return null;
+}
+
+const loudnessFactor = (dB) => 0.5 + Math.max(0, (dB + 40) / 40) * 0.7;
+
+function analysisSpeed(t, data) {
+  const section = activeElement(data.sections, t);
+  let speed = section
+    ? (section.tempo / BASE_TEMPO) * loudnessFactor(section.loudness)
+    : (data.track.tempo / BASE_TEMPO) * loudnessFactor(data.track.loudness);
+
+  const beat = activeElement(data.beats, t);
+  if (beat && beat.confidence > MIN_BEAT_CONFIDENCE) {
+    const progress = (t - beat.start) / beat.duration;
+    speed += BEAT_PULSE_MAX * Math.exp(-BEAT_PULSE_DECAY * progress) * beat.confidence;
+  }
+  return Math.max(0.1, Math.min(speed, 3.0));
+}
+
+// ---------------------------------------------------------------------------
+// SL speed without analysis, approximated from live audio
 //
-// SL's controller works off Spotify audio analysis:
-//   speed = (sectionTempo / 120) * loudnessFactor(sectionLoudness)
-//         + 1.5 * exp(-5 * progressIntoBeat) * beatConfidence
-//   clamped to [0.1, 3]
-// We don't get that data in Wallpaper Engine, only a 128-bin spectrum at ~30Hz,
-// so: slow-moving overall level stands in for section loudness, bass onsets stand
-// in for beats, and the median gap between onsets stands in for tempo.
+// We only get a 128-bin spectrum at ~30Hz, so: slow-moving overall level stands in
+// for section loudness, bass onsets stand in for beats, and the median gap between
+// onsets stands in for tempo.
 // ---------------------------------------------------------------------------
 
 const audio = {
@@ -175,6 +250,7 @@ function onAudio(arr) {
 
   if (energy > 0.005) audio.lastSound = now;
   audio.level += (energy - audio.level) * 0.011;
+  aligner.feed(energy);
 
   const isOnset = bass > audio.bassAvg * 1.35 + 0.02 && bass > 0.08 && now - audio.lastBeat > 0.28;
   if (isOnset) {
@@ -194,9 +270,11 @@ function onAudio(arr) {
 
 function slSpeed() {
   if (state.paused) return SL_PAUSED_SPEED;
+  if (!settings.audioReactive) return 1;
+  if (media.analysis && media.clock.known) return analysisSpeed(aligner.position(), media.analysis);
   const now = performance.now() / 1000;
   // SL falls back to 1 when a track has no analysis; same when we hear nothing
-  if (!settings.audioReactive || now - audio.lastSound > 2) return 1;
+  if (now - audio.lastSound > 2) return 1;
 
   // SL maps -40..0 dB to 0.5..1.2; WE levels are already 0..1, so scale by sensitivity
   const loudness = 0.5 + clamp((audio.level * settings.sensitivity) / 0.25, 0, 1) * 0.7;
@@ -232,10 +310,30 @@ function frame(t) {
     // WE suspends rAF while a fullscreen app is up; don't fast-forward on resume
     if (gap > 250) k.lastFrameTime = performance.now();
     k.renderFrame();
-    if (updateLabels && p.speedEl && settings.showSpeed) {
+    if (updateLabels && p.speedEl && settings.debug) {
       p.speedEl.textContent = `${k._animationSpeed.toFixed(2)}x`;
     }
   }
+  if (updateLabels && settings.debug) renderDebug();
+}
+
+const debugEl = document.getElementById("debug");
+
+function renderDebug() {
+  const m = media;
+  const lines = [];
+  lines.push(m.track ? `${m.track.title} — ${m.track.artist}` : "nothing playing");
+  lines.push(m.match ? `spotify: ${m.match.title} — ${m.match.artists.join(", ")} (score ${m.match.score}, ${m.reason})`
+    : `spotify: ${m.reason}`);
+  if (m.analysis) {
+    const a = aligner;
+    lines.push(`pos ${aligner.position().toFixed(2)}s  clock ${m.clock.position().toFixed(2)}s  ` +
+      `offset ${a.offset >= 0 ? "+" : ""}${a.offset.toFixed(2)}s ${a.locked ? "locked" : "searching"}  r ${a.r.toFixed(2)}`);
+    lines.push(`speed source: analysis (tempo ${m.analysis.track.tempo.toFixed(0)})`);
+  } else {
+    lines.push("speed source: live audio approximation");
+  }
+  debugEl.textContent = lines.join("\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -249,7 +347,7 @@ window.wallpaperPropertyListener = {
     if (p.audioreactive) settings.audioReactive = p.audioreactive.value;
     if (p.sensitivity) settings.sensitivity = p.sensitivity.value;
     if (p.renderscale) { settings.renderScale = p.renderscale.value; state.panes.forEach(sizePane); }
-    if (p.showspeed) { settings.showSpeed = p.showspeed.value; rebuild = true; }
+    if (p.debug) { settings.debug = p.debug.value; debugEl.hidden = !settings.debug; rebuild = true; }
     if (p.fallbackcolor) {
       // WE colors arrive as "r g b" floats in 0..1
       const rgb = p.fallbackcolor.value.split(" ").map(Number);
@@ -279,17 +377,24 @@ if (inWallpaperEngine()) {
 
   window.wallpaperRegisterMediaPlaybackListener((e) => {
     state.paused = e.state !== window.wallpaperMediaIntegration.PLAYBACK_PLAYING;
+    media.clock.setPlaying(!state.paused);
   });
 
+  window.wallpaperRegisterMediaTimelineListener((e) => media.clock.timeline(e.position, e.duration));
+  window.wallpaperRegisterMediaPropertiesListener(onMediaProperties);
+
   window.wallpaperRegisterMediaStatusListener((e) => {
-    if (!e.enabled) setSource(null);
+    if (e.enabled) return;
+    setSource(null);
+    onMediaProperties(null);
   });
 } else {
   // Plain-browser preview: pick/drop a cover, switch styles from the keyboard.
   const hint = document.getElementById("hint");
   const file = document.getElementById("file");
   hint.hidden = false;
-  settings.showSpeed = true;
+  settings.debug = true;
+  debugEl.hidden = false;
   rebuildPanes();
 
   const useFile = (f) => f && f.type.startsWith("image/") && setSource({ kind: "blob", value: f });
