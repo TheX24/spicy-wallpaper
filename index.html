@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SL Wallpaper</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="hint" hidden>
+    Preview mode (not in Wallpaper Engine) &middot; drop an image or click to pick one &middot;
+    <b>1</b> Spicy Lyrics &middot; <b>2</b> Vanilla &middot; <b>3</b> Compare &middot; <b>Space</b> play/pause
+    <input id="file" type="file" accept="image/*" hidden>
+  </div>
+  <script src="vendor/kawarp.js"></script>
+  <!-- WE wants its listeners registered at the end of <body>, synchronously -->
+  <script src="main.js"></script>
+</body>
+</html>
