@@ -20,6 +20,8 @@ No match, no analysis, or Spotify changed something: the live-audio approximatio
 
 This only works because Wallpaper Engine runs `file://` wallpapers with CORS relaxed; a normal browser tab can't read the embed page. It's Spotify's undocumented web contract, so expect the occasional breakage. `SEARCH_SHA256` in `spotify.js` is a persisted-query hash Spotify rotates; when search starts failing with "rotated", that's the line to update.
 
+**Online song lookup** (Privacy, on by default) is the off switch for all of this: off, nothing leaves the machine and speed and the visualizer run on live audio only. Flipping it mid-song drops or refetches the analysis right away.
+
 Turn on **Show debug info** in the wallpaper's properties to see the match, the clock, the aligner's offset and correlation, and which speed source is active.
 
 ## Visualizer
@@ -29,6 +31,8 @@ Turn on **Show debug info** in the wallpaper's properties to see the match, the 
 ## Install
 
 Wallpaper Engine → **Create Wallpaper** → pick `index.html`. Media integration must be enabled in Wallpaper Engine's settings; without it you get a fallback gradient.
+
+WE works on its own copy in `wallpaper_engine\projects\myprojects\spicy_wallpaper`. `.\deploy.ps1` (PowerShell 7) copies changed files there; for `project.json` it only replaces the repo's keys (title, description, properties) and leaves WE's publish metadata (workshopid, version, tags, ratings) alone. Then **Update** in WE's editor pushes it to the Workshop. Edit in the repo, not WE's folder: deploy overwrites it.
 
 ## Preview without Wallpaper Engine
 

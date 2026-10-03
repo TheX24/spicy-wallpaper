@@ -56,6 +56,7 @@ const settings = {
   sensitivity: 1,
   renderScale: 0.5,     // it's a blur, nobody can tell 0.5x from native
   debug: false,
+  onlineLookup: true,   // send title/artist to Spotify's catalog for the audio analysis
   fallbackColor: DEFAULT_FALLBACK_RGB,
   fps: 0,              // 0 = uncapped (WE passes its own limit)
   visualizer: true,
@@ -175,16 +176,23 @@ function onMediaProperties(e) {
   if (sameTrack(track, media.track)) return;
   media.track = track;
   viz.setTrack(track);
+  lookupAnalysis();
+}
+
+// Also rerun when the "Online song lookup" property flips, so it takes effect mid-song.
+function lookupAnalysis() {
+  const track = media.track;
   media.analysis = media.match = null;
-  media.reason = track ? "matching" : "idle";
+  media.reason = !track ? "idle" : settings.onlineLookup ? "matching" : "lookup off";
   aligner.setAnalysis(null);
+  viz.setAnalysis(null);
   clearTimeout(media.lookupTimer);
-  if (!track || !window.SLSpotify) return;
+  if (!track || !settings.onlineLookup || !window.SLSpotify) return;
   // The new song's timeline tends to land around the same time as its properties;
   // give its duration a moment, since the matcher uses it to tell versions apart.
   media.lookupTimer = setTimeout(async () => {
     const r = await SLSpotify.lookup({ ...track, durationMs: media.clock.duration * 1000 });
-    if (media.track !== track) return; // song changed while we were asking
+    if (media.track !== track || !settings.onlineLookup) return; // song changed or lookup turned off meanwhile
     media.analysis = r.analysis;
     media.match = r.match;
     media.reason = r.reason;
@@ -459,6 +467,10 @@ window.wallpaperPropertyListener = {
     if (p.visx) settings.visX = p.visx.value;
     if (p.visy) settings.visY = p.visy.value;
     if (p.visualizer || p.vissize || p.visx || p.visy) viz.layout();
+    if (p.onlinelookup && p.onlinelookup.value !== settings.onlineLookup) {
+      settings.onlineLookup = p.onlinelookup.value;
+      lookupAnalysis();
+    }
     if (p.debug) { settings.debug = p.debug.value; debugEl.hidden = !settings.debug; rebuild = true; }
     if (p.fallbackcolor) {
       // WE colors arrive as "r g b" floats in 0..1

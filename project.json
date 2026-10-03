@@ -1,13 +1,18 @@
 {
 	"title": "Spicy Wallpaper",
-	"description": "Spicy Lyrics' Kawarp background (and vanilla Kawarp for comparison), driven by whatever's playing via Wallpaper Engine media integration.",
+	"description": "A Spicy Lyrics-style animated background built from the cover art of whatever's playing, in any player, via Wallpaper Engine's media integration, plus an optional audio-reactive particle sphere.\n\nNetwork use: with \"Online song lookup\" on (the default), the current song's title, artist and duration are sent to Spotify's web player API to fetch its audio analysis for beat-accurate motion. No account or login is used, and results are cached locally. Turn it off to keep everything offline; motion then follows live audio only.\n\nNot affiliated with or endorsed by Spotify. Source and license (AGPL-3.0): see LICENSE.",
 	"type": "web",
 	"file": "index.html",
 	"supportsaudioprocessing": true,
 	"general": {
 		"properties": {
-			"style": {
+			"hdr_background": {
 				"order": 0,
+				"text": "Background",
+				"type": "text"
+			},
+			"style": {
+				"order": 1,
 				"text": "Style",
 				"type": "combo",
 				"value": "sl",
@@ -26,15 +31,37 @@
 					}
 				]
 			},
+			"fallbackcolor": {
+				"order": 2,
+				"text": "Idle color (nothing playing)",
+				"type": "color",
+				"value": "0.27059 0.12157 0.17647"
+			},
+			"renderscale": {
+				"order": 3,
+				"text": "Render scale (lower = lighter on the GPU)",
+				"type": "slider",
+				"value": 0.5,
+				"min": 0.25,
+				"max": 1,
+				"step": 0.05,
+				"precision": 2,
+				"fraction": true
+			},
+			"hdr_motion": {
+				"order": 4,
+				"text": "Motion",
+				"type": "text"
+			},
 			"audioreactive": {
-				"order": 1,
-				"text": "Audio-reactive speed (SL)",
+				"order": 5,
+				"text": "Audio-reactive speed (Spicy Lyrics style)",
 				"type": "bool",
 				"value": true
 			},
 			"sensitivity": {
-				"order": 2,
-				"text": "Loudness sensitivity (SL)",
+				"order": 6,
+				"text": "Loudness sensitivity",
 				"type": "slider",
 				"value": 1,
 				"min": 0.25,
@@ -44,32 +71,20 @@
 				"fraction": true,
 				"condition": "audioreactive.value == true"
 			},
-			"fallbackcolor": {
-				"order": 3,
-				"text": "Idle color (nothing playing)",
-				"type": "color",
-				"value": "0.27059 0.12157 0.17647"
-			},
-			"renderscale": {
-				"order": 4,
-				"text": "Render scale",
-				"type": "slider",
-				"value": 0.5,
-				"min": 0.25,
-				"max": 1,
-				"step": 0.05,
-				"precision": 2,
-				"fraction": true
+			"hdr_visualizer": {
+				"order": 7,
+				"text": "Visualizer",
+				"type": "text"
 			},
 			"visualizer": {
-				"order": 5,
-				"text": "Visualizer (NCS sphere)",
+				"order": 8,
+				"text": "Show particle sphere",
 				"type": "bool",
 				"value": true
 			},
 			"vissize": {
-				"order": 6,
-				"text": "Visualizer size",
+				"order": 9,
+				"text": "Size",
 				"type": "slider",
 				"value": 0.6,
 				"min": 0.2,
@@ -80,8 +95,8 @@
 				"condition": "visualizer.value == true"
 			},
 			"visx": {
-				"order": 7,
-				"text": "Visualizer horizontal position",
+				"order": 10,
+				"text": "Horizontal position",
 				"type": "slider",
 				"value": 50,
 				"min": 0,
@@ -90,8 +105,8 @@
 				"condition": "visualizer.value == true"
 			},
 			"visy": {
-				"order": 8,
-				"text": "Visualizer vertical position",
+				"order": 11,
+				"text": "Vertical position",
 				"type": "slider",
 				"value": 50,
 				"min": 0,
@@ -100,8 +115,8 @@
 				"condition": "visualizer.value == true"
 			},
 			"viscolor": {
-				"order": 9,
-				"text": "Visualizer color",
+				"order": 12,
+				"text": "Color",
 				"type": "combo",
 				"value": "cover",
 				"options": [
@@ -117,8 +132,8 @@
 				"condition": "visualizer.value == true"
 			},
 			"visgain": {
-				"order": 10,
-				"text": "Visualizer live-audio gain (no Spotify match)",
+				"order": 13,
+				"text": "Live-audio gain (when no song match)",
 				"type": "slider",
 				"value": 1,
 				"min": 0.25,
@@ -128,8 +143,24 @@
 				"fraction": true,
 				"condition": "visualizer.value == true"
 			},
+			"hdr_privacy": {
+				"order": 14,
+				"text": "Privacy",
+				"type": "text"
+			},
+			"onlinelookup": {
+				"order": 15,
+				"text": "Online song lookup (sends title/artist to Spotify)",
+				"type": "bool",
+				"value": true
+			},
+			"hdr_debug": {
+				"order": 16,
+				"text": "Debug",
+				"type": "text"
+			},
 			"debug": {
-				"order": 11,
+				"order": 17,
 				"text": "Show debug info",
 				"type": "bool",
 				"value": false
