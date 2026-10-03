@@ -18,7 +18,7 @@ SL drives animation speed from Spotify's audio analysis (`BackgroundAnimationCon
 
 No match, no analysis, or Spotify changed something: the live-audio approximation takes over (slow overall level for section loudness, bass onsets for beats, median onset gap for tempo).
 
-This only works because Wallpaper Engine runs `file://` wallpapers with CORS relaxed; a normal browser tab can't read the embed page. It's Spotify's undocumented web contract and a token scrape: fine for personal use, think twice before publishing. `SEARCH_SHA256` in `spotify.js` is a persisted-query hash Spotify rotates; when search starts failing with "rotated", that's the line to update.
+This only works because Wallpaper Engine runs `file://` wallpapers with CORS relaxed; a normal browser tab can't read the embed page. It's Spotify's undocumented web contract, so expect the occasional breakage. `SEARCH_SHA256` in `spotify.js` is a persisted-query hash Spotify rotates; when search starts failing with "rotated", that's the line to update.
 
 Turn on **Show debug info** in the wallpaper's properties to see the match, the clock, the aligner's offset and correlation, and which speed source is active.
 
