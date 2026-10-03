@@ -1,6 +1,9 @@
 "use strict";
 
 // ---------------------------------------------------------------------------
+// Spicy Wallpaper - AGPL-3.0, see LICENSE. The SL flavour and the analysis speed controller
+// below come from Spicy Lyrics (https://github.com/Spikerko/spicy-lyrics, AGPL-3.0).
+//
 // Two flavours of the same renderer:
 //   vanilla - `new Kawarp(canvas)` with stock options, constant speed.
 //   sl      - Spicy Lyrics' options (dynamicBackground.ts KawarpOptionsStatic),

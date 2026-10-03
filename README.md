@@ -36,10 +36,12 @@ Serve the folder (`python -m http.server 8766`) and open it. Drop an image or cl
 
 ## Third-party
 
+The SL style's Kawarp options, fade timings, pause speed, CSS filter and the analysis speed controller (`BackgroundAnimationController.ts`) come from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) by Spikerko and contributors, AGPL-3.0. That's why this project is AGPL-3.0 too.
+
 `vendor/kawarp.js` is [@kawarp/core](https://github.com/better-lyrics/kawarp) 1.2.0 by Better Lyrics, MIT (`vendor/KAWARP_LICENSE`), with its ESM exports replaced by a `window.Kawarp` global so it loads over `file://`.
 
 `visualizer.js` is ported from [spicetify-visualizer](https://github.com/Konsl/spicetify-visualizer) by Konsl, MIT (`vendor/KONSL_VISUALIZER_LICENSE`).
 
 ## License
 
-MIT (`LICENSE`). `vendor/kawarp.js` and the parts of `visualizer.js` ported from Konsl keep their own MIT notices above.
+AGPL-3.0 (`LICENSE`), because of the Spicy Lyrics code above. `vendor/kawarp.js` and `visualizer.js` (ported from Konsl) are MIT and keep their own notices in `vendor/`.
