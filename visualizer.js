@@ -5,8 +5,7 @@
 //
 // Ported from Konsl's spicetify-visualizer (https://github.com/Konsl/spicetify-visualizer):
 // src/components/renderer/NCSVisualizer.tsx, src/shaders/ncs-visualizer/*, src/math.ts.
-// That repo has no license, so this file is for private use only. Don't publish it
-// without Konsl's permission.
+// MIT License, Copyright (c) 2026 Konsl. Full text in vendor/KONSL_VISUALIZER_LICENSE.
 //
 // Changes from the original: plain WebGL2 instead of React; the playback position comes
 // from sync.js (already latency-corrected by the aligner); with no analysis it runs off

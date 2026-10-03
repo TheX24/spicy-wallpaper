@@ -26,8 +26,6 @@ Turn on **Show debug info** in the wallpaper's properties to see the match, the 
 
 `visualizer.js` is the NCS particle sphere from [Konsl's spicetify-visualizer](https://github.com/Konsl/spicetify-visualizer), ported from React to plain WebGL2 with its shaders unchanged: a 322×322 grid pushed through 3D Perlin noise and wrapped onto a feathered sphere, drawn as ~104k instanced dots, Gaussian-blurred for the glow, tinted with the cover's primary color. Its size and noise speed follow the analysis loudness curve at the aligner's position; without a Spotify match they follow the live spectrum instead (its RMS remapped onto the analysis' range). Size, position, color and live gain are wallpaper properties.
 
-**That repo has no license, so this port is for private use only.** Before this repo goes public, either get Konsl's permission or replace `visualizer.js`.
-
 ## Install
 
 Wallpaper Engine → **Create Wallpaper** → pick `index.html`. Media integration must be enabled in Wallpaper Engine's settings; without it you get a fallback gradient.
@@ -39,3 +37,5 @@ Serve the folder (`python -m http.server 8766`) and open it. Drop an image or cl
 ## Third-party
 
 `vendor/kawarp.js` is [@kawarp/core](https://github.com/better-lyrics/kawarp) 1.2.0 by Better Lyrics, MIT (`vendor/KAWARP_LICENSE`), with its ESM exports replaced by a `window.Kawarp` global so it loads over `file://`.
+
+`visualizer.js` is ported from [spicetify-visualizer](https://github.com/Konsl/spicetify-visualizer) by Konsl, MIT (`vendor/KONSL_VISUALIZER_LICENSE`).
