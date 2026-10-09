@@ -31,14 +31,43 @@
 					}
 				]
 			},
-			"fallbackcolor": {
+			"idlemode": {
 				"order": 2,
-				"text": "Idle color (nothing playing)",
+				"text": "Idle look",
+				"type": "combo",
+				"value": "color",
+				"options": [
+					{
+						"label": "Color",
+						"value": "color"
+					},
+					{
+						"label": "Image",
+						"value": "image"
+					},
+					{
+						"label": "Image (always)",
+						"value": "always"
+					}
+				]
+			},
+			"customimage": {
+				"order": 3,
+				"text": "Image",
+				"type": "file",
+				"value": "",
+				"fileType": "image",
+				"condition": "idlemode.value == 'image' || idlemode.value == 'always'"
+			},
+			"fallbackcolor": {
+				"order": 4,
+				"text": "Color",
 				"type": "color",
-				"value": "0.27059 0.12157 0.17647"
+				"value": "0.27059 0.12157 0.17647",
+				"condition": "idlemode.value == 'color'"
 			},
 			"renderscale": {
-				"order": 3,
+				"order": 5,
 				"text": "Render scale (lower = lighter on the GPU)",
 				"type": "slider",
 				"value": 0.5,
@@ -49,18 +78,18 @@
 				"fraction": true
 			},
 			"hdr_motion": {
-				"order": 4,
+				"order": 6,
 				"text": "Motion",
 				"type": "text"
 			},
 			"audioreactive": {
-				"order": 5,
+				"order": 7,
 				"text": "Audio-reactive speed (Spicy Lyrics style)",
 				"type": "bool",
 				"value": true
 			},
 			"sensitivity": {
-				"order": 6,
+				"order": 8,
 				"text": "Loudness sensitivity",
 				"type": "slider",
 				"value": 1,
@@ -72,18 +101,18 @@
 				"condition": "audioreactive.value == true"
 			},
 			"hdr_visualizer": {
-				"order": 7,
+				"order": 9,
 				"text": "Visualizer",
 				"type": "text"
 			},
 			"visualizer": {
-				"order": 8,
+				"order": 10,
 				"text": "Show particle sphere",
 				"type": "bool",
 				"value": true
 			},
 			"vissize": {
-				"order": 9,
+				"order": 11,
 				"text": "Size",
 				"type": "slider",
 				"value": 0.6,
@@ -95,7 +124,7 @@
 				"condition": "visualizer.value == true"
 			},
 			"visx": {
-				"order": 10,
+				"order": 12,
 				"text": "Horizontal position",
 				"type": "slider",
 				"value": 50,
@@ -105,7 +134,7 @@
 				"condition": "visualizer.value == true"
 			},
 			"visy": {
-				"order": 11,
+				"order": 13,
 				"text": "Vertical position",
 				"type": "slider",
 				"value": 50,
@@ -115,7 +144,7 @@
 				"condition": "visualizer.value == true"
 			},
 			"viscolor": {
-				"order": 12,
+				"order": 14,
 				"text": "Color",
 				"type": "combo",
 				"value": "cover",
@@ -132,7 +161,7 @@
 				"condition": "visualizer.value == true"
 			},
 			"visgain": {
-				"order": 13,
+				"order": 15,
 				"text": "Live-audio gain (when no song match)",
 				"type": "slider",
 				"value": 1,
@@ -144,23 +173,23 @@
 				"condition": "visualizer.value == true"
 			},
 			"hdr_privacy": {
-				"order": 14,
+				"order": 16,
 				"text": "Privacy",
 				"type": "text"
 			},
 			"onlinelookup": {
-				"order": 15,
+				"order": 17,
 				"text": "Online song lookup (sends title/artist to Spotify)",
 				"type": "bool",
 				"value": true
 			},
 			"hdr_debug": {
-				"order": 16,
+				"order": 18,
 				"text": "Debug",
 				"type": "text"
 			},
 			"debug": {
-				"order": 17,
+				"order": 19,
 				"text": "Show debug info",
 				"type": "bool",
 				"value": false

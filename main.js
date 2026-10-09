@@ -58,6 +58,7 @@ const settings = {
   debug: false,
   onlineLookup: true,   // send title/artist to Spotify's catalog for the audio analysis
   fallbackColor: DEFAULT_FALLBACK_RGB,
+  idleMode: "color",    // "color" | "image" (custom image when there's no cover) | "always" (custom image over covers)
   fps: 0,              // 0 = uncapped (WE passes its own limit)
   visualizer: true,
   visSize: 0.6,        // fraction of the screen's short side
@@ -69,7 +70,9 @@ const settings = {
 
 const state = {
   panes: [],
-  source: null,         // { kind: "base64" | "blob", value }
+  source: null,         // what's drawn: { kind: "base64" | "blob" | "url", value, custom? }
+  cover: null,          // latest media cover, { kind: "base64" | "blob", value }
+  custom: null,         // user's own image, { kind: "url", value, custom: true }
   paused: false,
 };
 
@@ -135,9 +138,11 @@ async function loadInto(pane) {
   try {
     if (!state.source) k.loadGradient(fallbackGradient(settings.fallbackColor));
     else if (state.source.kind === "blob") await k.loadBlob(state.source.value);
+    else if (state.source.kind === "url") await k.loadImage(state.source.value);
     else await k.loadBase64(state.source.value);
   } catch (err) {
     console.error("[spicy-wallpaper] cover failed to load", err);
+    if (state.source?.custom) state.customError = String(err?.message || err);
     return;
   }
   if (pane.flavour === "sl" && k.transitionDuration !== SL_TRANSITION_MS) {
@@ -145,9 +150,54 @@ async function loadInto(pane) {
   }
 }
 
-function setSource(source) {
-  state.source = source;
+// The custom image wins always, or only when there's no cover, depending on the setting.
+function applySource() {
+  const m = settings.idleMode;
+  const next = state.custom && (m === "always" || (m === "image" && !state.cover)) ? state.custom : state.cover;
+  const cur = state.source;
+  if (next === cur || (next && cur && next.kind === cur.kind && next.value === cur.value)) return;
+  state.source = next;
+  state.customError = null;
   state.panes.forEach(loadInto);
+}
+
+function setCover(cover) {
+  state.cover = cover;
+  applySource();
+}
+
+// WE sends the path already percent-encoded ("C%3A/.../My%20File.png"); decode so we only encode once.
+const safeDecode = (v) => { try { return decodeURIComponent(v); } catch { return v; } };
+
+// WE hands over a plain path for file properties; Kawarp wants a URL.
+function setCustomImage(path) {
+  if (!path) {
+    state.custom = null;
+  } else {
+    const url = /^(file|https?|data|blob):/i.test(path) ? path : "file:///" + encodeURI(safeDecode(path).replaceAll("\\", "/")).replace(/^\/+/, "");
+    if (state.custom?.value === url) return;
+    state.custom = { kind: "url", value: url, custom: true, color: null, raw: path };
+    averageColor(url).then((c) => { if (state.custom?.value === url) state.custom.color = c && vizColor(c); });
+  }
+  applySource();
+}
+
+// 1x1 downscale gives the image's average color for the visualizer; a tainted canvas just means no color.
+async function averageColor(url) {
+  try {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = url;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = c.height = 1;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0, 1, 1);
+    const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
+    return [r / 255, gr / 255, b / 255];
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -355,8 +405,10 @@ const viz = {
   },
 
   color() {
-    if (settings.visColor === "white" || !this.coverColor) return settings.visColor === "white" ? [1, 1, 1] : [0.33, 0.33, 0.33];
-    return this.coverColor;
+    if (settings.visColor === "white") return [1, 1, 1];
+    // No cover (nothing playing, or a track without art): match the background's idle color.
+    const c = state.source?.custom ? state.source.color : this.coverColor;
+    return state.source && c ? c : vizColor(settings.fallbackColor);
   },
 
   frame(t) {
@@ -442,6 +494,12 @@ function renderDebug() {
   } else {
     lines.push("speed source: live audio approximation");
   }
+  lines.push(state.custom
+    ? `custom image (${settings.idleMode}): ${state.source?.custom ? "showing" : "not showing"}` +
+      `${state.customError ? ` - FAILED: ${state.customError}` : ""}
+  raw: ${state.custom.raw}
+  url: ${state.custom.value}`
+    : "custom image: none set");
   lines.push(viz.renderer
     ? `visualizer: ${settings.visualizer ? (media.analysis ? "analysis" : "live audio") : "off"}  amp ${viz.amp.toFixed(2)}  ` +
       `live ${liveLoudness().toFixed(2)}  color ${viz.color().map((c) => c.toFixed(2)).join(" ")}`
@@ -472,6 +530,8 @@ window.wallpaperPropertyListener = {
       lookupAnalysis();
     }
     if (p.debug) { settings.debug = p.debug.value; debugEl.hidden = !settings.debug; rebuild = true; }
+    if (p.customimage) setCustomImage(p.customimage.value);
+    if (p.idlemode) { settings.idleMode = p.idlemode.value; applySource(); }
     if (p.fallbackcolor) {
       // WE colors arrive as "r g b" floats in 0..1
       const rgb = p.fallbackcolor.value.split(" ").map(Number);
@@ -496,8 +556,8 @@ if (inWallpaperEngine()) {
   window.wallpaperRegisterAudioListener(onAudio);
 
   window.wallpaperRegisterMediaThumbnailListener((e) => {
-    if (!e.thumbnail || e.thumbnail === state.source?.value) return;
-    setSource({ kind: "base64", value: e.thumbnail });
+    if (!e.thumbnail || e.thumbnail === state.cover?.value) return;
+    setCover({ kind: "base64", value: e.thumbnail });
     const c = parseColor(e.primaryColor);
     viz.coverColor = c && vizColor(c);
   });
@@ -512,7 +572,7 @@ if (inWallpaperEngine()) {
 
   window.wallpaperRegisterMediaStatusListener((e) => {
     if (e.enabled) return;
-    setSource(null);
+    setCover(null);
     onMediaProperties(null);
   });
 } else {
@@ -524,7 +584,7 @@ if (inWallpaperEngine()) {
   debugEl.hidden = false;
   rebuildPanes();
 
-  const useFile = (f) => f && f.type.startsWith("image/") && setSource({ kind: "blob", value: f });
+  const useFile = (f) => f && f.type.startsWith("image/") && setCover({ kind: "blob", value: f });
   hint.addEventListener("click", () => file.click());
   file.addEventListener("change", () => useFile(file.files[0]));
   window.addEventListener("dragover", (e) => e.preventDefault());

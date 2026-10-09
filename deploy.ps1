@@ -25,7 +25,7 @@ $weProps = $merged.general.properties
 foreach ($k in $repoKeys) { $merged[$k] = $ours[$k] }
 # WE adds its own properties (schemecolor) to general.properties; keep them.
 foreach ($p in $weProps.Keys) {
-    if (-not $merged.general.properties.Contains($p)) { $merged.general.properties[$p] = $weProps[$p] }
+    if ($p -eq "schemecolor" -and -not $merged.general.properties.Contains($p)) { $merged.general.properties[$p] = $weProps[$p] }
 }
 $json = ($merged | ConvertTo-Json -Depth 20) -replace "`r`n", "`n"
 if ($json -ne ((Get-Content "$Target\project.json" -Raw | ConvertFrom-Json -AsHashtable | ConvertTo-Json -Depth 20) -replace "`r`n", "`n") -and

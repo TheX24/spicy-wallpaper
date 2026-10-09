@@ -8,6 +8,9 @@ A Wallpaper Engine web wallpaper that renders Spicy Lyrics' Kawarp background fr
 - **Vanilla Kawarp**: stock `new Kawarp(canvas)`.
 - **Compare**: both side by side.
 
+**Custom image** (Background group) swaps the media cover for a picture of your own, either only when nothing is playing or always. The visualizer takes its tint from the image's average color.
+
+
 ## Speed: SL's controller, for any player
 
 SL drives animation speed from Spotify's audio analysis (`BackgroundAnimationController.ts`, ported line for line in `main.js`). The wallpaper gets that analysis no matter which app is playing:
