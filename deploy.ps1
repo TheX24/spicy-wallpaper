@@ -35,7 +35,7 @@ if ($json -ne ((Get-Content "$Target\project.json" -Raw | ConvertFrom-Json -AsHa
 }
 
 # Everything else the wallpaper needs: tracked + new files, minus repo-only stuff.
-$skip = '^(\.|deploy\.ps1$|project\.json$)'
+$skip = '^(\.|linux/|deploy\.ps1$|project\.json$)'
 $files = git -C $repo ls-files --cached --others --exclude-standard |
     Where-Object { $_ -notmatch $skip -and (Test-Path "$repo\$_") } | Sort-Object -Unique
 foreach ($f in $files) {

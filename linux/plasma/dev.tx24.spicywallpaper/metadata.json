@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [{ "Name": "TX24" }],
+        "Category": "",
+        "Description": "Spicy Lyrics' Kawarp background and visualizer, driven by what you're playing",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "dev.tx24.spicywallpaper",
+        "License": "AGPL-3.0",
+        "Name": "Spicy Wallpaper",
+        "Website": "https://github.com/TheX24/spicy-wallpaper"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

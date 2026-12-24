@@ -37,6 +37,22 @@ Wallpaper Engine → **Create Wallpaper** → pick `index.html`. Media integrati
 
 WE works on its own copy in `wallpaper_engine\projects\myprojects\spicy_wallpaper`. `.\deploy.ps1` (PowerShell 7) copies changed files there; for `project.json` it only replaces the repo's keys (title, description, properties) and leaves WE's publish metadata (workshopid, version, tags, ratings) alone. Then **Update** in WE's editor pushes it to the Workshop. Edit in the repo, not WE's folder: deploy overwrites it.
 
+## Linux (KDE Plasma 6)
+
+Wallpaper Engine has no Linux version, so `linux/` runs the same page without it. A small local server (`linux/server.py`) stands in for WE's hooks: now-playing info, cover and position from MPRIS (any player), the audio spectrum from `cava`, and a forwarder for the Spotify lookup (a normal page is CORS-blocked). A Plasma wallpaper plugin hosts the page in a `WebEngineView`. The WE files are untouched, and `deploy.ps1` skips `linux/`.
+
+Needs `python3`, `busctl` (systemd), `cava` and Qt WebEngine (Fedora: `sudo dnf install cava qt6-qtwebengine`).
+
+```bash
+bash linux/install.sh
+```
+
+Then right-click the desktop → Configure Desktop and Wallpaper → Wallpaper type → **Spicy Wallpaper**. To check it first, open `http://127.0.0.1:8767/linux/index.html` in a browser. `bash linux/install.sh --uninstall` removes everything.
+
+Settings use the same keys as the WE properties in `project.json`; put overrides in `~/.config/spicy-wallpaper/config.json`, e.g. `{"style": "vanilla", "visualizer": false, "fps": 30, "customimage": "/home/me/pic.png", "debug": true}`. `fps` defaults to 60; the sphere is ~104k dots, so lower it if your GPU complains.
+
+Multi-monitor works like WE's stretch: Plasma makes one instance per screen, so each loads a view the size of all screens combined and shows its own slice, and the pages sync through `linux/span.js` (one elected leader computes the animation, the others draw its numbers) so the seam doesn't drift. Each instance renders the full canvas, so it costs roughly one render per screen. Re-run `install.sh` after changing the repo: it installs a copy under `~/.local/share/spicy-wallpaper`.
+
 ## Preview without Wallpaper Engine
 
 Serve the folder (`python -m http.server 8766`) and open it. Drop an image or click the hint to pick one; `1` SL, `2` vanilla, `3` compare, `Space` toggles pause. There's no audio or media info outside Wallpaper Engine (and the browser blocks the Spotify token), so SL speed sits at 1x.
