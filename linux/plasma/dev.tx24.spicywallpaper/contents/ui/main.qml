@@ -1,6 +1,8 @@
 import QtQuick
 import QtWebEngine
 import org.kde.plasma.plasmoid
+import org.kde.taskmanager as TaskManager
+import org.kde.kwindowsystem
 
 // Hosts the wallpaper page served by spicy-wallpaper.service (linux/server.py).
 // Plasma makes one instance per screen. To get one canvas across all of them (like Wallpaper
@@ -29,6 +31,53 @@ WallpaperItem {
     Connections {
         target: Qt.application
         function onScreensChanged() { root.updateCanvas() }
+    }
+
+    // A fullscreen or maximized window on this screen hides the wallpaper, so the page can stop
+    // drawing. It keeps its last frame, so there's nothing to reload when the window goes away.
+    property bool covered: false
+    // Read here, on an item: inside the model, Screen doesn't follow the wallpaper to its screen.
+    readonly property rect ownScreen: Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height)
+    function updateCovered() {
+        const role = TaskManager.AbstractTasksModel
+        let found = false
+        for (let i = 0; i < windows.count && !found; i++) {
+            const at = windows.index(i, 0)
+            found = windows.data(at, role.IsFullScreen) === true || windows.data(at, role.IsMaximized) === true
+        }
+        // "Show desktop" hides windows without minimizing them.
+        covered = found && !KWindowSystem.showingDesktop
+    }
+    onCoveredChanged: web.tellCovered()
+
+    Connections {
+        target: KWindowSystem
+        function onShowingDesktopChanged() { root.updateCovered() }
+    }
+    TaskManager.VirtualDesktopInfo { id: desktopInfo }
+    TaskManager.ActivityInfo { id: activityInfo }
+    TaskManager.TasksModel {
+        id: windows
+        groupMode: TaskManager.TasksModel.GroupDisabled
+        filterByScreen: true
+        screenGeometry: root.ownScreen
+        filterByVirtualDesktop: true
+        virtualDesktop: desktopInfo.currentDesktop
+        filterByActivity: true
+        activity: activityInfo.currentActivity
+        filterMinimized: true
+        filterHidden: true
+        onScreenGeometryChanged: settle.restart()
+        onCountChanged: settle.restart()
+        onDataChanged: settle.restart()
+        onModelReset: settle.restart()
+    }
+    // Window changes come in bursts, and a window's opening animation still shows the wallpaper.
+    Timer {
+        id: settle
+        interval: 400
+        running: true
+        onTriggered: root.updateCovered()
     }
 
     // Freeze mode (linux/freeze.sh): grab the current frame, then unload the page so it stops
@@ -78,6 +127,9 @@ WallpaperItem {
             x: root.canvas.x - Screen.virtualX
             y: root.canvas.y - Screen.virtualY
             active: root.live
+            function tellCovered() {
+                if (item) item.runJavaScript("setCovered(" + root.covered + ")")
+            }
             sourceComponent: Component {
                 WebEngineView {
                     url: root.configuration.Url
@@ -87,7 +139,10 @@ WallpaperItem {
                     onLoadingChanged: function (req) {
                         if (req.status === WebEngineView.LoadFailedStatus) retry.restart()
                         // a beat for the first frame before dropping the still
-                        if (req.status === WebEngineView.LoadSucceededStatus) unshot.restart()
+                        if (req.status === WebEngineView.LoadSucceededStatus) {
+                            unshot.restart()
+                            web.tellCovered()
+                        }
                     }
                     Timer {
                         id: retry

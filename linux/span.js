@@ -18,7 +18,14 @@
     if (!leader && latest && time === undefined) {
       const i = state.panes.findIndex((p) => p.kawarp === this);
       const t = latest.t[i] ?? latest.t[0];
-      if (t !== undefined) return kRender.call(this, t);
+      if (t !== undefined) {
+        // Kawarp only eases its speed on its own clock, and main.js waits for that before it stops.
+        this._animationSpeed += (this._targetAnimationSpeed - this._animationSpeed) * 0.05;
+        // Carry on from here if this page becomes the leader.
+        this.accumulatedTime = t;
+        this.lastFrameTime = performance.now();
+        return kRender.call(this, t);
+      }
     }
     return kRender.call(this, time);
   };
@@ -35,27 +42,57 @@
 
   ch.onmessage = ({ data: m }) => {
     if (leader) {
-      if (m.hello) sentCover = undefined;   // a follower (re)started: resend the cover
+      if (m.hello) { sentCover = undefined; wake(); }   // a follower (re)started: resend the cover
       return;
     }
+    if (m.hello) return;   // meant for the leader; it isn't a frame
     latest = m;
     if ("cover" in m) { state.cover = m.cover; applySource(); }
+    // Draws this one frame even when paused, so both screens stop on the same picture.
+    wake();
   };
   ch.postMessage({ hello: true });
 
   function lead() {
     leader = true;
+    // The background already carries the old leader's time; the sphere keeps its own.
+    if (latest && viz.renderer) { viz.renderer.liveOffset = latest.n; viz.renderer.liveAmp = latest.a; }
     latest = null;
-    requestAnimationFrame(function tick() {
-      requestAnimationFrame(tick);
+    onFrameDrawn = () => {
       const msg = { t: state.panes.map((p) => p.kawarp.accumulatedTime), n: lastDraw[0], a: lastDraw[1], col: ownColor() };
       if (state.cover !== sentCover) { msg.cover = sentCover = state.cover; }
       ch.postMessage(msg);
-    });
+    };
+    wake();
   }
 
-  // Held for as long as this page lives; a waiting follower gets promoted when the leader dies.
-  navigator.locks.request("spicy-leader", () => { lead(); return new Promise(() => {}); });
+  // Held until this page dies or a window covers its screen; then a waiting follower is promoted.
+  // A covered page draws nothing, so leading from there would freeze the screens still in view.
+  let stepDown = null;
+  let waiting = null;
+  function queue() {
+    waiting = new AbortController();
+    navigator.locks.request("spicy-leader", { signal: waiting.signal }, () => {
+      waiting = null;
+      if (covered) return;
+      lead();
+      return new Promise((release) => { stepDown = release; });
+    }).catch(() => {});   // aborted: covered before its turn came
+  }
+  window.addEventListener("spicycovered", () => {
+    if (covered) {
+      waiting?.abort();
+      waiting = null;
+      leader = false;
+      onFrameDrawn = null;
+      stepDown?.();
+      stepDown = null;
+    } else {
+      ch.postMessage({ hello: true });   // whoever leads now sends where it is
+      queue();
+    }
+  });
+  queue();
 
   window.__spicySpan = () => ({ leader, latest }); // for debugging in devtools
 })();

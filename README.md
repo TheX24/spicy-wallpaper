@@ -4,7 +4,7 @@ A Wallpaper Engine web wallpaper that renders Spicy Lyrics' Kawarp background fr
 
 ## Styles
 
-- **Spicy Lyrics** (default): SL's Kawarp options (`KawarpOptionsStatic` in SL's `dynamicBackground.ts`), its `saturate(2.5) brightness(0.65)` filter, 500ms first-cover fade then 1000ms, and 0.1x speed while paused.
+- **Spicy Lyrics** (default): SL's Kawarp options (`KawarpOptionsStatic` in SL's `dynamicBackground.ts`), its `saturate(2.5) brightness(0.65)` filter, 500ms first-cover fade then 1000ms, and an ease to a full stop while paused.
 - **Vanilla Kawarp**: stock `new Kawarp(canvas)`.
 - **Compare**: both side by side.
 

@@ -23,7 +23,9 @@ const SL_OPTIONS = {
 };
 // SL starts at 500ms so the first cover fades in fast, then settles on 1000ms
 const SL_TRANSITION_MS = 1000;
-const SL_PAUSED_SPEED = 0.1;
+// Paused motion eases out over about this long, then the page stops asking for frames.
+const PAUSE_EASE_S = 0.35;
+const STILL = 0.002;
 
 // Shown when nothing is playing. Browsers won't expose the Windows accent (Chromium
 // hard-codes AccentColor to #0075FF for privacy), so it's a WE color property instead,
@@ -145,6 +147,7 @@ async function loadInto(pane) {
     if (state.source?.custom) state.customError = String(err?.message || err);
     return;
   }
+  wake();
   if (pane.flavour === "sl" && k.transitionDuration !== SL_TRANSITION_MS) {
     setTimeout(() => k.setOptions({ transitionDuration: SL_TRANSITION_MS }), SL_OPTIONS.transitionDuration * 2);
   }
@@ -177,7 +180,11 @@ function setCustomImage(path) {
     const url = /^(file|https?|data|blob):/i.test(path) ? path : "file:///" + encodeURI(safeDecode(path).replaceAll("\\", "/")).replace(/^\/+/, "");
     if (state.custom?.value === url) return;
     state.custom = { kind: "url", value: url, custom: true, color: null, raw: path };
-    averageColor(url).then((c) => { if (state.custom?.value === url) state.custom.color = c && vizColor(c); });
+    averageColor(url).then((c) => {
+      if (state.custom?.value !== url) return;
+      state.custom.color = c && vizColor(c);
+      wake();
+    });
   }
   applySource();
 }
@@ -216,7 +223,7 @@ const media = {
   lookupTimer: 0,
 };
 const aligner = new SLSync.Aligner(media.clock);
-media.clock.onJump = () => aligner.clear();
+media.clock.onJump = () => { aligner.clear(); wake(); };
 media.clock.onCorrect = (delta) => aligner.shift(delta);
 
 const sameTrack = (a, b) => a && b && a.title === b.title && a.artist === b.artist && a.album === b.album;
@@ -227,6 +234,7 @@ function onMediaProperties(e) {
   media.track = track;
   viz.setTrack(track);
   lookupAnalysis();
+  wake();
 }
 
 // Also rerun when the "Online song lookup" property flips, so it takes effect mid-song.
@@ -248,6 +256,7 @@ function lookupAnalysis() {
     media.reason = r.reason;
     aligner.setAnalysis(r.analysis);
     viz.setAnalysis(r.analysis);
+    wake();
   }, 800);
 }
 
@@ -340,7 +349,6 @@ function onAudio(arr) {
 }
 
 function slSpeed() {
-  if (state.paused) return SL_PAUSED_SPEED;
   if (!settings.audioReactive) return 1;
   if (media.analysis && media.clock.known) return analysisSpeed(aligner.position(), media.analysis);
   const now = performance.now() / 1000;
@@ -369,6 +377,7 @@ const viz = {
   coverColor: null,   // [r, g, b] 0..1 from the media thumbnail
   amp: 0,             // last rendered amplitude, for debug
   lastT: 0,
+  motion: 1,          // 1 while playing, eases to 0 on pause
 
   init() {
     try {
@@ -415,11 +424,16 @@ const viz = {
     if (!settings.visualizer || !this.renderer) return;
     const dt = this.lastT ? Math.min(0.1, (t - this.lastT) / 1000) : 0;
     this.lastT = t;
+    this.motion += ((state.paused ? 0 : 1) - this.motion) * (1 - Math.exp(-dt / PAUSE_EASE_S));
     const progress = media.analysis && media.clock.known ? aligner.position() : null;
     const live = liveLoudness();
     this.renderer.setColor(this.color());
-    this.renderer.render(progress, dt, state.paused ? 0 : live);
+    this.renderer.render(progress, dt * this.motion, state.paused ? 0 : live);
     this.amp = this.renderer.lastAmplitude;
+  },
+
+  get still() {
+    return !settings.visualizer || !this.renderer || this.motion < STILL;
   },
 };
 
@@ -453,10 +467,30 @@ function vizColor(rgb) {
 
 let lastFrame = 0;
 let lastLabelUpdate = 0;
+let frameRequest = 0;
+let onFrameDrawn = null;   // linux/span.js shares each drawn frame with the other screens
+let covered = false;       // a window hides the whole page (set by the host, see setCovered)
+
+// Asking for frames keeps the whole page compositing even when nothing moves, so a paused page
+// stops asking once it's still. Anything that changes the picture has to call this afterwards.
+function wake() {
+  if (!frameRequest && !covered) frameRequest = requestAnimationFrame(frame);
+}
+
+// Plasma has no say in a page's frames the way WE does, so its QML calls this instead.
+function setCovered(on) {
+  if (covered === on) return;
+  covered = on;
+  window.dispatchEvent(new Event("spicycovered"));
+  wake();
+}
+
+const isStill = () => state.paused && !settings.debug && viz.still &&
+  state.panes.every((p) => !p.kawarp.isTransitioning && p.kawarp._animationSpeed < STILL);
 
 function frame(t) {
-  requestAnimationFrame(frame);
-  if (settings.fps > 0 && t - lastFrame < 1000 / settings.fps - 1) return;
+  frameRequest = 0;
+  if (settings.fps > 0 && t - lastFrame < 1000 / settings.fps - 1) return wake();
   const gap = t - lastFrame;
   lastFrame = t;
 
@@ -467,6 +501,8 @@ function frame(t) {
   for (const p of state.panes) {
     const k = p.kawarp;
     if (p.flavour === "sl") k.animationSpeed = sl;
+    // Set directly: the public setter won't go below 0.1.
+    k._targetAnimationSpeed = state.paused ? 0 : k._targetAnimationSpeed || 1;
     // WE suspends rAF while a fullscreen app is up; don't fast-forward on resume
     if (gap > 250) k.lastFrameTime = performance.now();
     k.renderFrame();
@@ -476,6 +512,8 @@ function frame(t) {
   }
   viz.frame(t);
   if (updateLabels && settings.debug) renderDebug();
+  onFrameDrawn?.();
+  if (!isStill()) wake();
 }
 
 const debugEl = document.getElementById("debug");
@@ -541,6 +579,7 @@ window.wallpaperPropertyListener = {
       }
     }
     if (rebuild) rebuildPanes();
+    wake();
   },
   applyGeneralProperties(p) {
     if (p.fps !== undefined) settings.fps = p.fps;
@@ -549,8 +588,8 @@ window.wallpaperPropertyListener = {
 
 rebuildPanes();
 viz.init();
-window.addEventListener("resize", () => { state.panes.forEach(sizePane); viz.layout(); });
-requestAnimationFrame(frame);
+window.addEventListener("resize", () => { state.panes.forEach(sizePane); viz.layout(); wake(); });
+wake();
 
 if (inWallpaperEngine()) {
   window.wallpaperRegisterAudioListener(onAudio);
@@ -560,11 +599,15 @@ if (inWallpaperEngine()) {
     setCover({ kind: "base64", value: e.thumbnail });
     const c = parseColor(e.primaryColor);
     viz.coverColor = c && vizColor(c);
+    wake();
   });
 
   window.wallpaperRegisterMediaPlaybackListener((e) => {
-    state.paused = e.state !== window.wallpaperMediaIntegration.PLAYBACK_PLAYING;
-    media.clock.setPlaying(!state.paused);
+    const paused = e.state !== window.wallpaperMediaIntegration.PLAYBACK_PLAYING;
+    media.clock.setPlaying(!paused);
+    if (paused === state.paused) return;   // the Linux server repeats this every second
+    state.paused = paused;
+    wake();
   });
 
   window.wallpaperRegisterMediaTimelineListener((e) => media.clock.timeline(e.position, e.duration));
@@ -592,6 +635,6 @@ if (inWallpaperEngine()) {
   window.addEventListener("keydown", (e) => {
     const styles = { "1": "sl", "2": "vanilla", "3": "compare" };
     if (styles[e.key]) { settings.style = styles[e.key]; rebuildPanes(); }
-    if (e.key === " ") { state.paused = !state.paused; e.preventDefault(); }
+    if (e.key === " ") { state.paused = !state.paused; wake(); e.preventDefault(); }
   });
 }
