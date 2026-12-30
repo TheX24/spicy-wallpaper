@@ -294,7 +294,7 @@ void main() {
   class NCSVisualizer {
     constructor(canvas) {
       this.canvas = canvas;
-      const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false });
+      const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false, depth: false });
       if (!gl) throw new Error("WebGL2 is not supported");
       if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("Rendering to float textures is not supported");
       this.gl = gl;
@@ -404,6 +404,7 @@ void main() {
     }
 
     draw(noiseOffset, amplitude) {
+      if (this.canvas.hidden) return;
       const gl = this.gl, size = this.size;
       const dotRadius = 0.9 / DOT_COUNT;
       const quad = (prog) => {

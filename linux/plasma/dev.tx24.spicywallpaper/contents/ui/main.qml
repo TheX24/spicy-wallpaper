@@ -5,9 +5,7 @@ import org.kde.taskmanager as TaskManager
 import org.kde.kwindowsystem
 
 // Hosts the wallpaper page served by spicy-wallpaper.service (linux/server.py).
-// Plasma makes one instance per screen. To get one canvas across all of them (like Wallpaper
-// Engine's "stretch"), every instance loads a view the size of ALL screens combined and shifts
-// it so this screen shows its own slice; the pages sync with each other (linux/span.js).
+// Each screen hosts a screen-sized page. Tell it which part of the shared desktop to draw.
 WallpaperItem {
     id: root
     clip: true
@@ -28,6 +26,7 @@ WallpaperItem {
         canvas = Qt.rect(x0, y0, x1 - x0, y1 - y0)
     }
     Component.onCompleted: updateCanvas()
+    onOwnScreenChanged: updateCanvas()
     Connections {
         target: Qt.application
         function onScreensChanged() { root.updateCanvas() }
@@ -122,13 +121,20 @@ WallpaperItem {
 
         Loader {
             id: web
-            width: root.canvas.width
-            height: root.canvas.height
-            x: root.canvas.x - Screen.virtualX
-            y: root.canvas.y - Screen.virtualY
+            anchors.fill: parent
+            readonly property rect slice: Qt.rect(root.ownScreen.x - root.canvas.x,
+                                                  root.ownScreen.y - root.canvas.y,
+                                                  root.canvas.width, root.canvas.height)
+            readonly property WebEngineView page: item as WebEngineView
+            onSliceChanged: tellSlice()
+            function tellSlice() {
+                if (!page) return
+                const args = [slice.x, slice.y, slice.width, slice.height]
+                page.runJavaScript("window.setDesktopSlice?.(" + args.join(",") + ")")
+            }
             active: root.live
             function tellCovered() {
-                if (item) item.runJavaScript("setCovered(" + root.covered + ")")
+                if (page) page.runJavaScript("setCovered(" + root.covered + ")")
             }
             sourceComponent: Component {
                 WebEngineView {
@@ -141,6 +147,7 @@ WallpaperItem {
                         // a beat for the first frame before dropping the still
                         if (req.status === WebEngineView.LoadSucceededStatus) {
                             unshot.restart()
+                            web.tellSlice()
                             web.tellCovered()
                         }
                     }

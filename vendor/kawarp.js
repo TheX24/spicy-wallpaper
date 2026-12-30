@@ -222,7 +222,7 @@ class Kawarp {
     uniforms;
     constructor(canvas, options = {}) {
         this.canvas = canvas;
-        const gl = canvas.getContext("webgl", { preserveDrawingBuffer: true });
+        const gl = canvas.getContext("webgl", { preserveDrawingBuffer: true, depth: false, antialias: false });
         if (!gl)
             throw new Error("WebGL not supported");
         this.gl = gl;
@@ -530,9 +530,13 @@ class Kawarp {
         gl.uniform1f(this.uniforms.blur.offset, 0.0);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
-    resize() {
-        const width = this.canvas.width;
-        const height = this.canvas.height;
+    // A monitor can show just part of a larger scene. Keep warp coordinates shared
+    // and clip only the final pass, so scaling, vignette and dithering line up.
+    resize(outputRect = null) {
+        this.outputRect = outputRect;
+        const { width, height } = outputRect ?? this.canvas;
+        if (this.warpFBO?.width === width && this.warpFBO.height === height)
+            return;
         // Only warpFBO needs to be canvas size
         if (this.warpFBO)
             this.deleteFramebuffer(this.warpFBO);
@@ -600,8 +604,9 @@ class Kawarp {
      */
     render(time, timestamp = performance.now()) {
         const gl = this.gl;
-        const width = this.canvas.width;
-        const height = this.canvas.height;
+        const { width, height } = this.outputRect ?? this.canvas;
+        const x = this.outputRect?.x ?? 0;
+        const y = this.outputRect?.y ?? 0;
         // Calculate transition blend factor
         let blendFactor = 1.0;
         if (this.isTransitioning) {
@@ -643,7 +648,7 @@ class Kawarp {
             gl.useProgram(this.outputProgram);
             this.setupAttributes();
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-            gl.viewport(0, 0, width, height);
+            gl.viewport(-x, -y, width, height);
             gl.bindTexture(gl.TEXTURE_2D, this.warpFBO.texture);
             gl.uniform1i(this.uniforms.output.texture, 0);
             gl.uniform1f(this.uniforms.output.saturation, this._saturation);
@@ -669,7 +674,7 @@ class Kawarp {
             gl.useProgram(this.outputProgram);
             this.setupAttributes();
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-            gl.viewport(0, 0, width, height);
+            gl.viewport(-x, -y, width, height);
             gl.bindTexture(gl.TEXTURE_2D, this.warpFBO.texture);
             gl.uniform1i(this.uniforms.output.texture, 0);
             gl.uniform1f(this.uniforms.output.saturation, this._saturation);
@@ -756,7 +761,7 @@ class Kawarp {
             throw new Error("Failed to create framebuffer");
         gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-        return { framebuffer, texture };
+        return { framebuffer, texture, width, height };
     }
     deleteFramebuffer(fbo) {
         this.gl.deleteFramebuffer(fbo.framebuffer);

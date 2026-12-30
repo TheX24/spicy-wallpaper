@@ -1,9 +1,18 @@
 // Several Plasma screens = several instances of this page, each showing a slice of one big canvas
-// (the QML sizes/offsets the view). Run independently they'd drift apart at the seam, so the
+// (the QML supplies the desktop coordinates). Run independently they'd drift apart at the seam, so the
 // instances elect a leader (Web Locks): the leader's frame state is broadcast and followers draw
 // exactly that. With one screen the page is simply its own leader and nothing changes.
 // Loaded after main.js: its top-level `state` / `viz` are visible here by name.
 (() => {
+  window.setDesktopSlice = (x, y, width, height) => {
+    if (width <= 0 || height <= 0) return;
+    desktopSlice = { x, y, width, height };
+    layoutStage();
+    state.panes.forEach(sizePane);
+    viz.layout();
+    wake();
+  };
+
   if (!navigator.locks || !window.BroadcastChannel) return;
   const ch = new BroadcastChannel("spicy-span");
   let leader = false;

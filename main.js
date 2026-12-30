@@ -113,18 +113,36 @@ function createPane(flavour, showLabel) {
   return pane;
 }
 
+let desktopSlice = null;
+
 function sizePane(pane) {
-  const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(pane.el.clientWidth * dpr * settings.renderScale));
-  const h = Math.max(1, Math.round(pane.el.clientHeight * dpr * settings.renderScale));
-  if (pane.canvas.width !== w || pane.canvas.height !== h) {
-    pane.canvas.width = w;
-    pane.canvas.height = h;
-    pane.kawarp.resize();
-  }
+  const scale = (window.devicePixelRatio || 1) * settings.renderScale;
+  const w = Math.max(1, Math.round(pane.el.clientWidth * scale));
+  const h = Math.max(1, Math.round(pane.el.clientHeight * scale));
+  const slice = desktopSlice;
+  // Comparison labels and the divider use the original desktop-wide CSS layout.
+  const rect = slice && settings.style !== "compare" && !settings.debug ? {
+    x: Math.round(slice.x * scale),
+    // WebGL's origin is at the bottom left.
+    y: Math.round((slice.height - slice.y) * scale) - h,
+    width: Math.max(1, Math.round(slice.width * scale)),
+    height: Math.max(1, Math.round(slice.height * scale)),
+  } : null;
+  if (pane.canvas.width !== w) pane.canvas.width = w;
+  if (pane.canvas.height !== h) pane.canvas.height = h;
+  pane.kawarp.resize(rect);
+}
+
+function layoutStage() {
+  const s = desktopSlice;
+  const wide = s && (settings.style === "compare" || settings.debug);
+  stage.style.inset = wide ? `${-s.y}px auto auto ${-s.x}px` : "";
+  stage.style.width = wide ? `${s.width}px` : "";
+  stage.style.height = wide ? `${s.height}px` : "";
 }
 
 function rebuildPanes() {
+  layoutStage();
   for (const p of state.panes) {
     p.kawarp.dispose();
     p.el.remove();
@@ -393,11 +411,17 @@ const viz = {
     const on = settings.visualizer && !!this.renderer;
     this.canvas.hidden = !on;
     if (!on) return;
-    const css = Math.min(innerWidth, innerHeight) * settings.visSize;
+    const { x, y, width, height } = desktopSlice ?? { x: 0, y: 0, width: innerWidth, height: innerHeight };
+    const css = Math.min(width, height) * settings.visSize;
     this.canvas.style.width = this.canvas.style.height = `${css}px`;
-    this.canvas.style.left = `${settings.visX}%`;
-    this.canvas.style.top = `${settings.visY}%`;
-    this.renderer.resize(Math.min(1600, css * (devicePixelRatio || 1)));
+    this.canvas.style.left = `${width * settings.visX / 100 - x}px`;
+    this.canvas.style.top = `${height * settings.visY / 100 - y}px`;
+    // Keep advancing the shared animation clock even when the sphere is on another screen.
+    const left = width * settings.visX / 100 - x - css / 2;
+    const top = height * settings.visY / 100 - y - css / 2;
+    const outside = left >= innerWidth || top >= innerHeight || left + css <= 0 || top + css <= 0;
+    this.canvas.hidden = outside;
+    this.renderer.resize(outside ? 16 : Math.min(1600, css * (devicePixelRatio || 1)));
   },
 
   setTrack(track) {
@@ -552,7 +576,7 @@ function renderDebug() {
 window.wallpaperPropertyListener = {
   applyUserProperties(p) {
     let rebuild = false;
-    if (p.style) { settings.style = p.style.value; rebuild = true; }
+    if (p.style && settings.style !== p.style.value) { settings.style = p.style.value; rebuild = true; }
     if (p.audioreactive) settings.audioReactive = p.audioreactive.value;
     if (p.sensitivity) settings.sensitivity = p.sensitivity.value;
     if (p.renderscale) { settings.renderScale = p.renderscale.value; state.panes.forEach(sizePane); }
@@ -567,7 +591,7 @@ window.wallpaperPropertyListener = {
       settings.onlineLookup = p.onlinelookup.value;
       lookupAnalysis();
     }
-    if (p.debug) { settings.debug = p.debug.value; debugEl.hidden = !settings.debug; rebuild = true; }
+    if (p.debug && settings.debug !== p.debug.value) { settings.debug = p.debug.value; debugEl.hidden = !settings.debug; rebuild = true; }
     if (p.customimage) setCustomImage(p.customimage.value);
     if (p.idlemode) { settings.idleMode = p.idlemode.value; applySource(); }
     if (p.fallbackcolor) {
